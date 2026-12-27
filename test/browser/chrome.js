@@ -14,6 +14,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_DIR } from "../../src/config.js";
 
+const ANSWER_MS = 5000;
+
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function until(what, check, timeout = 10_000) {
@@ -102,15 +104,21 @@ async function openSocket(url) {
   socket.onmessage = ({ data }) => {
     const { id, result, error } = JSON.parse(data);
     if (!waiting.has(id)) return;
-    const { resolve, reject } = waiting.get(id);
+    const { resolve, reject, timer } = waiting.get(id);
     waiting.delete(id);
+    clearTimeout(timer);
     if (error) reject(new Error(error.message));
     else resolve(result);
   };
   socket.request = (method, params, sessionId) =>
     new Promise((resolve, reject) => {
       const id = ++nextId;
-      waiting.set(id, { resolve, reject });
+      // A page that closes or restarts takes its answer with it.
+      const timer = setTimeout(() => {
+        waiting.delete(id);
+        reject(new Error(`Chrome didn't answer ${method}`));
+      }, ANSWER_MS);
+      waiting.set(id, { resolve, reject, timer });
       socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
   return socket;
@@ -178,38 +186,33 @@ export async function launch(t, { sites = [], others = [] } = {}) {
     );
     return attach(target.targetId);
   };
-  // Chrome only runs the worker when there is something to do, so open one of
-  // its pages. While the extension reloads that gives an error page: try again.
-  const wake = async () => {
-    const { targetId } = await socket.request("Target.createTarget", {
-      url: `chrome-extension://${id}/popup/popup.html`,
-    });
-    const page = await attach(targetId);
-    await wait(300);
-    const loaded = await page.run(() => !!globalThis.chrome?.runtime?.id);
-    await socket.request("Target.closeTarget", { targetId });
-    return loaded;
-  };
-  const attachWorker = async (previous) => {
-    await until("the extension's pages", wake);
-    const session = await attachTo(
-      "the extension's worker",
-      (target) =>
-        target.type === "service_worker" &&
-        target.url === `chrome-extension://${id}/background.js` &&
-        target.targetId !== previous,
+  // Chrome's extension APIs, for opening tabs and incognito windows. Called from
+  // a page of the extension that runs no code of its own. Not from its worker:
+  // attached while Chrome starts or stops it, that can hang or be refused.
+  const openDriver = (timeout = 45_000) =>
+    until(
+      "the extension",
+      async () => {
+        const { targetId } = await socket.request("Target.createTarget", {
+          url: `chrome-extension://${id}/icons/16.png`,
+        });
+        const page = await attach(targetId);
+        const answered = page
+          .run(async () => (await chrome.tabs.query({})).length > 0)
+          .catch(() => false);
+        const late = wait(2000).then(() => false);
+        if (await Promise.race([answered, late])) return page;
+        await socket.request("Target.closeTarget", { targetId });
+        return null;
+      },
+      timeout,
     );
-    await until("the extension's APIs", () =>
-      session.run(() => !!globalThis.chrome?.runtime?.id),
-    );
-    return session;
-  };
-  const worker = await attachWorker();
+  let driver = await openDriver();
 
   /** Open a page through the extension, so it can be an incognito one. */
   async function open(url, { incognito = false } = {}) {
     const before = new Set((await targets()).map((item) => item.targetId));
-    const tabId = await worker.run(
+    const tabId = await driver.run(
       async (url, incognito) => {
         const window = incognito
           ? await chrome.windows.create({ url, incognito: true })
@@ -250,10 +253,18 @@ export async function launch(t, { sites = [], others = [] } = {}) {
         incognitoAccess: true,
       });
     }, id);
+    // Chrome restarts the extension for this, which closes its pages.
+    await until("the restart", async () =>
+      (await targets()).every((item) => item.targetId !== driver.targetId),
+    );
+    try {
+      driver = await openDriver(10_000);
+    } catch {
+      // Sometimes it doesn't come back until somebody clicks the reload arrow.
+      await page.run((id) => chrome.developerPrivate.reload(id), id);
+      driver = await openDriver();
+    }
     await socket.request("Target.closeTarget", { targetId });
-    // Chrome restarts the extension for this, with a new worker.
-    await wait(500);
-    return attachWorker(worker.targetId);
   }
 
   /**
@@ -289,13 +300,22 @@ export async function launch(t, { sites = [], others = [] } = {}) {
     await until("the popup", () =>
       page.run(() => document.querySelector("main")?.childElementCount > 0),
     );
-    return page;
+    // Now and then Chrome refuses an extension that just restarted. Do what the
+    // popup tells a person to do.
+    const restarts = await page.run(() => {
+      const button = document.querySelector(".notice button");
+      if (button?.textContent !== "Restart") return false;
+      setTimeout(() => button.click());
+      return true;
+    });
+    if (!restarts) return page;
+    await wait(500);
+    driver = await openDriver();
+    return openPopup(tab, { incognito, dark, view });
   }
 
   const browser = { id, open, openPopup, attachTo, allowIncognito, targets };
   browser.close = (page) =>
     socket.request("Target.closeTarget", { targetId: page.targetId });
-  browser.useWorker = (next) => Object.assign(worker, next);
-  browser.worker = worker;
   return browser;
 }

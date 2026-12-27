@@ -3,6 +3,7 @@ import { permissionsFor } from "../shared/sites.js";
 const app = document.getElementById("app");
 const status = document.getElementById("status");
 const REFRESH_MS = 1000;
+const ANSWER_MS = 3000;
 
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const jar = tab.incognito ? "incognito" : "normal";
@@ -314,8 +315,35 @@ function connected(view) {
   ];
 }
 
+/**
+ * Rarely, Chrome starts the extension in a state where it refuses all its calls
+ * for half a minute. Say so, instead of showing an empty popup.
+ */
+function showBroken() {
+  if (shown === "broken") return;
+  shown = "broken";
+  status.textContent = "";
+  app.replaceChildren(
+    el(
+      "div.notice",
+      { role: "alert" },
+      el("p", {}, "Twinjar didn't start properly."),
+      el("button.plain", { onclick: () => chrome.runtime.reload() }, "Restart"),
+    ),
+  );
+}
+
 async function refresh(force = false) {
-  const view = await ask("view", { tabId: tab.id });
+  let view;
+  try {
+    const late = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("No answer")), ANSWER_MS),
+    );
+    view = await Promise.race([ask("view", { tabId: tab.id }), late]);
+  } catch {
+    showBroken();
+    return;
+  }
   const key = JSON.stringify([view, error]);
   if (key === shown && !force) return;
   // Don't redraw under somebody's fingers, unless it is another screen now.

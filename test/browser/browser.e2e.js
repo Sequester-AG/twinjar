@@ -36,7 +36,7 @@ test("two accounts, from pairing to finding the bug", { skip }, async (t) => {
   const hub = await testHub(t);
   const demo = await testDemo(t);
   const chrome = await launch(t, { sites: ["*://localhost/*"] });
-  chrome.useWorker(await chrome.allowIncognito());
+  await chrome.allowIncognito();
 
   const ana = await chrome.open(demo.base);
   await signIn(ana, "Ana");
@@ -279,3 +279,27 @@ test("forms, redirects and opened tabs are recorded", { skip }, async (t) => {
     ["session=[hidden]", "csrf=[hidden]"],
   );
 });
+
+test(
+  "the popup says so when the extension doesn't answer",
+  { skip },
+  async (t) => {
+    const chrome = await launch(t);
+    const page = await chrome.open("about:blank");
+    const popup = await chrome.openPopup(page.tabId);
+    const shows = (text) =>
+      until(`"${text}" in the popup`, () =>
+        popup.run((text) => document.body.innerText.includes(text), text),
+      );
+    await shows("Not connected");
+    await popup.run(() => {
+      window.realSend = chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage = async () => ({ error: "No SW" });
+    });
+    await shows("Twinjar didn't start properly.");
+    await popup.run(() => {
+      chrome.runtime.sendMessage = window.realSend;
+    });
+    await shows("Not connected");
+  },
+);
