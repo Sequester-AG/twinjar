@@ -8,7 +8,12 @@ import { Registry } from "./registry.js";
 import { Sender } from "./sender.js";
 import { Traffic } from "./traffic.js";
 import { Vault } from "./vault.js";
-import { describeAccount, describeRecord, summarize } from "./views.js";
+import {
+  describeAccount,
+  describeGuest,
+  describeRecord,
+  summarize,
+} from "./views.js";
 
 const MAX_BODY = 1_000_000;
 const MAX_TRAFFIC_BODY = 40_000_000;
@@ -113,6 +118,7 @@ export async function startHub(config, { log = () => {}, onStop } = {}) {
       version: VERSION,
       paired: registry.browsers.length,
       accounts: accounts.all().map(describeAccount),
+      guests: accounts.guests.all().map(describeGuest),
       requests: traffic.records.size,
     }),
     "POST /agent/code": async () => registry.createCode(),
@@ -165,6 +171,7 @@ export async function startHub(config, { log = () => {}, onStop } = {}) {
     },
     "POST /agent/clear": async () => {
       traffic.removeWhere(() => true);
+      accounts.guests.clear();
       return {};
     },
     "POST /agent/stop": async () => {

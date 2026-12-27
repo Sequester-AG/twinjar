@@ -31,6 +31,7 @@ const DROPPED = new Set([
 ]);
 const METHOD = /^[A-Z][A-Z0-9_-]{0,19}$/;
 const HEADER_NAME = /^[\w!#$%&'*+.^`|~-]+$/;
+const MAX_CHOSEN_COOKIES = 100;
 const MIN_SWAP_LENGTH = 8;
 const MAX_AT_ONCE = 4;
 
@@ -68,11 +69,38 @@ export function cookieSwaps(originalCookies, cookies) {
   return swaps.sort((a, b) => b.from.length - a.from.length);
 }
 
+/** The cookies an agent chose itself, checked: { name: value, or null }. */
+function chosenCookies({ cookies, headers }) {
+  const chosen = Object.entries(cookies || {});
+  if (!chosen.length) return {};
+  if (Object.keys(headers || {}).some((n) => n.toLowerCase() === "cookie")) {
+    throw new HubError(
+      400,
+      "Give either cookies or a Cookie header, not both.",
+    );
+  }
+  if (chosen.length > MAX_CHOSEN_COOKIES) {
+    throw new HubError(400, `At most ${MAX_CHOSEN_COOKIES} cookies.`);
+  }
+  for (const [name, value] of chosen) {
+    const valid =
+      HEADER_NAME.test(name) &&
+      (value === null ||
+        (typeof value === "string" && !/[;\r\n\0]/.test(value)));
+    if (!valid) throw new HubError(400, `"${name}" is not a valid cookie.`);
+  }
+  return Object.fromEntries(chosen);
+}
+
 /**
  * Work out the request to send: a recorded one (or a new one) with the chosen
  * account's sign-in in place of the original's. Pure, so it is easy to test.
  *
- * account: { cookies, tokens } for this URL, or null to send signed out.
+ * account: { cookies, tokens, guest } for this URL, or null to send signed out.
+ *
+ * `known` are the headers whose sign-ins the vault should learn. What the agent
+ * wrote is left out: it knows that already, and should see it if a page shows
+ * it. It would also let an agent crowd the real ones out of the vault.
  */
 export function prepare({ record, input, account }) {
   const notes = [];
@@ -85,7 +113,13 @@ export function prepare({ record, input, account }) {
     throw new HubError(400, `"${method}" is not a method Twinjar can send.`);
   }
   const custom = input.headers || {};
-  for (const given of [url, input.body, ...Object.values(custom)]) {
+  const chosen = chosenCookies(input);
+  for (const given of [
+    url,
+    input.body,
+    ...Object.values(custom),
+    ...Object.values(chosen),
+  ]) {
     if (typeof given === "string" && HIDDEN_PATTERN.test(given)) {
       throw new HubError(
         400,
@@ -96,8 +130,17 @@ export function prepare({ record, input, account }) {
 
   const original = record?.requestHeaders || [];
   const originalCookies = parseCookieHeader(valueOf(original, "cookie"));
-  const cookies = account?.cookies || [];
-  const swaps = account ? cookieSwaps(originalCookies, cookies) : [];
+  const kept = account?.cookies || [];
+  const cookies = [
+    ...kept.filter(({ name }) => !Object.hasOwn(chosen, name)),
+    ...Object.entries(chosen)
+      .filter(([, value]) => value !== null)
+      .map(([name, value]) => ({ name, value, chosen: true })),
+  ];
+  // What the agent chose belongs to a guest, but not to somebody's account: there
+  // it changes that one cookie and nothing else in the request.
+  const own = account?.guest ? cookies : kept;
+  const swaps = account ? cookieSwaps(originalCookies, own) : [];
   const swapped = new Set();
   const swap = (text) => {
     let out = text;
@@ -127,10 +170,10 @@ export function prepare({ record, input, account }) {
     !isLocal(hostnameOf(url)) &&
     !record?.url.toLowerCase().startsWith("http:");
 
+  if (cookies.length && !customNames.has("cookie")) {
+    headers.push(["Cookie", cookieHeader(cookies)]);
+  }
   if (account) {
-    if (cookies.length && !customNames.has("cookie")) {
-      headers.push(["Cookie", cookieHeader(cookies)]);
-    }
     const originalTokens = exposed
       ? []
       : original.filter(([name]) => isTokenHeader(name));
@@ -144,7 +187,7 @@ export function prepare({ record, input, account }) {
       // A header that repeats a cookie follows the cookie. Others are whatever
       // the account's own pages last sent to this host.
       const mirrored = swap(value);
-      const repeatsCookie = originalCookies.some(
+      const repeatsCookie = own.some(
         (cookie) =>
           cookie.value === value || safeDecode(cookie.value) === value,
       );
@@ -152,11 +195,13 @@ export function prepare({ record, input, account }) {
         headers.push([name, mirrored]);
         continue;
       }
-      const own = account.tokens.find((token) => token.name === lower);
-      if (own) headers.push([name, own.value]);
+      const token = account.tokens.find((item) => item.name === lower);
+      if (token) headers.push([name, token.value]);
       else {
         notes.push(
-          `Sent without ${name}: this account has not sent one to this host yet. Use the site in its window for a moment, then try again.`,
+          account.guest
+            ? `Sent without ${name}: a guest has none. Set it in headers if the site needs it.`
+            : `Sent without ${name}: this account has not sent one to this host yet. Use the site in its window for a moment, then try again.`,
         );
       }
     }
@@ -168,9 +213,17 @@ export function prepare({ record, input, account }) {
       }
     }
     if (!cookies.length && !account.tokens.length) {
-      notes.push("This account has no cookies or tokens for this host.");
+      notes.push(
+        account.guest
+          ? "This guest has no cookies for this host yet."
+          : "This account has no cookies or tokens for this host.",
+      );
     }
   }
+  const known = [
+    ...headers.filter(([name]) => name !== "Cookie"),
+    ["Cookie", cookieHeader(cookies.filter((cookie) => !cookie.chosen))],
+  ];
 
   for (const [name, value] of Object.entries(custom)) {
     if (value === null) continue;
@@ -203,7 +256,7 @@ export function prepare({ record, input, account }) {
       `Also replaced where they were repeated: ${[...swapped].join(", ")}.`,
     );
   }
-  return { method, url: finalUrl, headers, body, notes };
+  return { method, url: finalUrl, headers, body, notes, chosen, known };
 }
 
 /**
@@ -259,7 +312,7 @@ export class Sender {
     return record;
   }
 
-  /** `as`: an account name, "signed out", or nothing for the original account. */
+  /** `as`: an account or guest name, "signed out", or nothing for the original. */
   #accountFor(as, record) {
     if (String(as || "").toLowerCase() === "signed out") return null;
     if (as && String(as).toLowerCase() !== "same") {
@@ -287,6 +340,7 @@ export class Sender {
       account: account && {
         cookies: this.accounts.cookiesFor(account, url),
         tokens: this.accounts.tokensFor(account, hostname),
+        guest: account.guest,
       },
     });
     const target = new URL(prepared.url);
@@ -307,6 +361,8 @@ export class Sender {
       );
     }
     this.#takeSlot();
+    const { guests } = this.accounts;
+    if (account?.guest) guests.choose(account, prepared.url, prepared.chosen);
     this.active++;
     let result;
     try {
@@ -314,8 +370,10 @@ export class Sender {
     } finally {
       this.active--;
     }
-    this.vault.addHeaders(prepared.headers);
-    this.vault.addHeaders(result.responseHeaders || []);
+    const answered = result.responseHeaders || [];
+    if (account?.guest) guests.learn(account, prepared.url, answered);
+    this.vault.addHeaders(prepared.known);
+    this.vault.addHeaders(answered);
     return this.traffic.add(
       {
         type: "agent",

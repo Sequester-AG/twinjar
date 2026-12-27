@@ -2,12 +2,20 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT } from "./config.js";
+import { ROOT, VERSION } from "./config.js";
 import { agentProof } from "./hub/registry.js";
 
 const START_TIMEOUT_MS = 8000;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function isOlder(version, than) {
+  const [a, b] = [version, than].map((item) =>
+    String(item).split(".").map(Number),
+  );
+  const at = a.findIndex((part, index) => part !== b[index]);
+  return at !== -1 && a[at] < b[at];
+}
 
 /** Talks to the hub on behalf of an agent or the command line. */
 export class HubClient {
@@ -52,6 +60,14 @@ export class HubClient {
   /** Start the hub in the background unless it is running already. */
   async ensure() {
     const running = await this.health();
+    if (running && isOlder(running.version, VERSION)) {
+      // It would ignore what it doesn't know, and an agent would draw the wrong
+      // conclusion. Not replaced without asking: it may hold a recording.
+      throw new Error(
+        `Twinjar ${running.version} is still running, and this is ${VERSION}. ` +
+          'Run "npx twinjar stop", then try again. The browser connects again by itself, but recorded requests are forgotten, so ask the person first if they need them.',
+      );
+    }
     if (running) return running;
     mkdirSync(this.config.home, { recursive: true, mode: 0o700 });
     const log = openSync(join(this.config.home, "hub.log"), "w", 0o600);

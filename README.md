@@ -23,7 +23,8 @@ That is an access bug, found without writing a login script or copying a cookie.
 
 - **Real sign-ins.** Single sign-on, passkeys and two-factor just work, because you sign in yourself.
 - **Several accounts side by side.** Each browser profile gives you two: its normal and its incognito windows.
-- **The agent never sees a cookie or token.** It sees `[hidden]`, and Twinjar puts the right ones on each request, CSRF tokens included.
+- **Guests too.** An agent can also test as a visitor who isn't signed in, with a session and cookies of its own. No window needed.
+- **The agent never sees your cookies or tokens.** It sees `[hidden]`, and Twinjar puts the right ones on each request, CSRF tokens included.
 - **You decide what is shared.** Only sites you pick are recorded or reachable, and agents can only read until you say otherwise.
 - **Everything stays on your computer.** There is no server and no telemetry, and recorded traffic is never written to disk.
 
@@ -71,6 +72,7 @@ Ask your agent to _connect Twinjar to my browser_. Click the Twinjar icon and en
    - _Which requests return data that belongs to one user?_
    - _Compare the invoice requests between my accounts._
    - _Can Account B open Account A's project settings?_
+   - _As a guest, can you open the order page of Account A?_
 
 No site at hand? `npm run demo` in this repository starts a small notes app with a bug to find.
 
@@ -82,7 +84,7 @@ No site at hand? `npm run demo` in this repository starts a small notes app with
 | `connect_browser`  | Gets a code to connect a browser                                     |
 | `list_requests`    | Finds recorded requests by account, site, method, status or text     |
 | `get_request`      | Reads one request and its response                                   |
-| `send_request`     | Sends a request as an account you name, changed if you like          |
+| `send_request`     | Sends a request as an account or a guest, changed if you like        |
 | `compare_accounts` | Sends one request as every account and signed out, and compares them |
 
 ### What you control
@@ -93,7 +95,13 @@ In the popup, **Agents may send** is one of:
 - **Reads** (the default): GET, HEAD and OPTIONS.
 - **Anything**: also requests that change or delete data.
 
-An agent can't change this, and can't add sites.
+An agent can't change this, and can't add sites. It counts for guests as well.
+
+### Guests and an agent's own cookies
+
+An agent can send as `guest`, `guest 2` and so on. Each starts without cookies and keeps the ones the site sets, like a new private window. `signed out` never keeps any.
+
+It can also set cookies of its own, to see what the site does with them. A guest keeps those. On one of your accounts they count for that single request, and your browser's cookies never change.
 
 ### Commands and settings
 
@@ -109,7 +117,7 @@ An agent can't change this, and can't add sites.
 ## Good to know
 
 - Some models won't send one user's request as another, even on your own site. When we tried it in December 2026, Claude ran the comparison, while Codex with its default model read the recordings but declined to.
-- Requests are sent by Node.js, not by Chrome. A site that checks for a real browser may refuse them.
+- Requests are sent by Node.js, not by Chrome. A site that checks for a real browser may refuse them. If it refuses a guest, open an incognito window, share the site there without signing in, and let the agent use that account.
 - Google and a few others tie a sign-in to the browser it was made in. Their cookies may not work outside it.
 - Chrome shows a "started debugging this browser" bar while a tab is recorded. Closing the bar stops the recording.
 - A password manager's box in the page makes Chrome hide response bodies for as long as it is there.

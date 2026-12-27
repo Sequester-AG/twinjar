@@ -18,6 +18,10 @@ export function describeAccount(account) {
   };
 }
 
+export function describeGuest({ name, cookies }) {
+  return { name, cookies: cookies.length };
+}
+
 export function summarize(record, { accounts, vault }) {
   return {
     id: record.id,

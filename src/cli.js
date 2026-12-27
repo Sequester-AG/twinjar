@@ -10,7 +10,7 @@ Usage: twinjar <command>
   status      Show connected accounts
   extension   Put the extension in your home folder, or update it there
   start       Run the hub in this terminal
-  clear       Forget all recorded requests
+  clear       Forget all recorded requests and guests
   stop        Stop the hub, which also forgets everything it holds
 
 Settings (environment): TWINJAR_PORT, TWINJAR_HOME, TWINJAR_SENDS_PER_MINUTE, TWINJAR_IDLE_HOURS
@@ -74,7 +74,9 @@ export async function main([command = "help"], env = process.env) {
       }
       await client.call("POST", command);
       console.log(
-        command === "stop" ? "Stopped." : "Recorded requests forgotten.",
+        command === "stop"
+          ? "Stopped."
+          : "Recorded requests and guests forgotten.",
       );
       return;
     case "version":

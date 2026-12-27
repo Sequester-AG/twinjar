@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -54,4 +55,32 @@ test("an agent can find the bug in the demo", async (t) => {
   const refused = await call("send_request", { request, method: "DELETE" });
   assert.ok(refused.isError);
   assert.match(refused.text, /read-only/);
+});
+
+test("an agent can be a visitor with cookies of its own", async (t) => {
+  const { hub, demo } = await twoAccounts(t);
+  const call = await connect(t, hub);
+  const input = { url: `${demo.base}/api/me`, as: "guest" };
+  const { text, isError } = await call("send_request", {
+    ...input,
+    cookies: { basket: "dummy", gone: null },
+  });
+  assert.ok(!isError, text);
+  assert.match(text, /Sent as guest/);
+  assert.match(text, /Cookie: basket=\[hidden\]/);
+  assert.match((await call("status")).text, /guest \(no window\): 1 cookie\n/);
+});
+
+test("an agent hears that an older hub is still running", async (t) => {
+  const hub = await testHub(t);
+  const proxy = http.createServer(async (request, response) => {
+    const answer = await fetch(hub.base + request.url).then((r) => r.json());
+    response.end(JSON.stringify({ ...answer, version: "0.0.9" }));
+  });
+  await new Promise((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+  t.after(() => proxy.close());
+  const call = await connect(t, { ...hub, port: proxy.address().port });
+  const { text, isError } = await call("status");
+  assert.ok(isError);
+  assert.match(text, /0\.0\.9 is still running.*twinjar stop/);
 });

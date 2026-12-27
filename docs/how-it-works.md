@@ -26,6 +26,7 @@ There is no build step. The files in this repository are the ones that run.
 
 - **Jar**: one of a browser profile's two cookie jars, `normal` or `incognito`.
 - **Account**: a jar that shares at least one site. The hub names them "Account A", "Account B" and so on, unless you do.
+- **Guest**: a visitor without a window, for requests that aren't anybody's. The hub keeps its cookies (`src/hub/guests.js`).
 - **Site**: a hostname that includes its subdomains. The rules are in `extension/shared/sites.js`, and the extension and the hub both use that file.
 
 ## Recording
@@ -45,6 +46,8 @@ Requests to sites you did not share are dropped in the extension. Only their nam
 5. warns when a sign-in value of the original is still in the address or body.
 
 Redirects are returned, not followed.
+
+Cookies an agent sets itself go on top of the account's. They are not treated as secrets, so the agent can see where a page shows them.
 
 ## Security model
 

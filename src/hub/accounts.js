@@ -2,6 +2,7 @@ import { coveredBy, isSiteName } from "../../extension/shared/sites.js";
 import { isTokenHeader } from "../../extension/shared/credentials.js";
 import { cookiesFor } from "./cookies.js";
 import { HubError } from "./errors.js";
+import { Guests } from "./guests.js";
 
 export const JARS = ["normal", "incognito"];
 export const ACCESS_LEVELS = ["off", "read", "full"];
@@ -28,6 +29,7 @@ export class Accounts {
     this.vault = vault;
     this.now = now;
     this.byKey = new Map();
+    this.guests = new Guests({ now });
   }
 
   static key(browserId, jar) {
@@ -152,6 +154,7 @@ export class Accounts {
 
   nameOf(key) {
     if (!key) return "signed out";
+    if (Guests.isName(key)) return key;
     return this.byKey.get(key)?.name || "removed account";
   }
 
@@ -163,6 +166,10 @@ export class Accounts {
       (item) => item.name.toLowerCase() === wanted,
     );
     if (account) return account;
+    // Somebody may have called their own account "guest": that one goes first,
+    // also while its window is closed.
+    const taken = this.all().some((item) => item.name.toLowerCase() === wanted);
+    if (Guests.isName(wanted) && !taken) return this.guests.named(wanted);
     const names = this.connected().map((item) => `"${item.name}"`);
     throw new HubError(
       404,
@@ -177,14 +184,15 @@ export class Accounts {
    * in the extension; nothing an agent says can change either.
    */
   assertMaySend(account, method, hostname) {
-    const candidates = account ? [account] : this.connected();
+    const own = account && !account.guest;
+    const candidates = own ? [account] : this.connected();
     const allowed = candidates.filter((item) =>
       coveredBy(item.sites, hostname),
     );
     if (!allowed.length) {
       throw new HubError(
         403,
-        `${hostname} is not one of ${account ? `${account.name}'s` : "the connected"} sites. ` +
+        `${hostname} is not one of ${own ? `${account.name}'s` : "the connected"} sites. ` +
           "The person at the browser can add it in the Twinjar extension.",
       );
     }

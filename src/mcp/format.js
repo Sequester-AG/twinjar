@@ -70,8 +70,13 @@ export function formatStatus(status) {
     );
   } else if (connected.length === 1) {
     lines.push(
-      "To compare accounts, ask the person to sign in as a second user in an incognito window and add the site there too.",
+      'To compare accounts, ask the person to sign in as a second user in an incognito window and add the site there too. For a visitor who isn\'t signed in, just send as "guest".',
     );
+  }
+  for (const guest of status.guests || []) {
+    const cookies =
+      guest.cookies === 1 ? "1 cookie" : `${guest.cookies} cookies`;
+    lines.push(`${guest.name} (no window): ${cookies}`);
   }
   lines.push(`${status.requests} requests kept.`);
   if (connected.length > 1) {

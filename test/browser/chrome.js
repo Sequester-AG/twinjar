@@ -197,11 +197,15 @@ export async function launch(t, { sites = [], others = [] } = {}) {
           url: `chrome-extension://${id}/icons/16.png`,
         });
         const page = await attach(targetId);
-        const answered = page
-          .run(async () => (await chrome.tabs.query({})).length > 0)
-          .catch(() => false);
-        const late = wait(2000).then(() => false);
-        if (await Promise.race([answered, late])) return page;
+        // The page is empty at first, and has no APIs until it has loaded.
+        for (let tries = 0; tries < 10; tries++) {
+          const answered = page
+            .run(async () => (await chrome.tabs.query({})).length > 0)
+            .catch(() => false);
+          const late = wait(2000).then(() => false);
+          if (await Promise.race([answered, late])) return page;
+          await wait(200);
+        }
         await socket.request("Target.closeTarget", { targetId });
         return null;
       },

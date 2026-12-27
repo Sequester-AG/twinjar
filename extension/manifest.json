@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Twinjar",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Share a site's traffic and sign-in with an AI agent on this computer, for one or more accounts. By BugBunny.",
   "homepage_url": "https://bugbunny.ai",
   "minimum_chrome_version": "125",
