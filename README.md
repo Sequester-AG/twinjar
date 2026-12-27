@@ -32,7 +32,7 @@ Twinjar does not click around in your browser. If you want an agent to drive one
 
 ## Install
 
-You need Node.js 22 or newer and Chrome, Edge, Brave or another Chromium browser, version 125 or newer. It is tested on macOS with Chrome so far; reports from Linux, Windows and other browsers are welcome.
+You need Node.js 22 or newer and Chrome, Edge, Brave or another Chromium browser, version 125 or newer. It is tested on macOS and Linux with Chrome; reports from Windows and other browsers are welcome.
 
 **1. Add it to your agent**
 
