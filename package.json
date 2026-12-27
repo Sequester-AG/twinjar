@@ -1,0 +1,53 @@
+{
+  "name": "twinjar",
+  "version": "0.1.0",
+  "description": "Test a website as several signed-in users at once, from your own browser, with a local AI agent.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "twinjar": "bin/twinjar.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "src",
+    "extension",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "chrome-extension",
+    "authorization",
+    "access-control",
+    "idor",
+    "security-testing",
+    "claude-code",
+    "codex"
+  ],
+  "scripts": {
+    "start": "node bin/twinjar.js start",
+    "demo": "node demo/server.js",
+    "test": "node --test \"test/*.test.js\"",
+    "test:browser": "node --test test/browser/browser.e2e.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,0 +1,27 @@
+name: Something doesn't work
+description: Report a bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove cookies, tokens and personal data from anything you paste. For a security problem, use the Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      description: The demo site (npm run demo) is a good place to show it.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Twinjar (npx twinjar version), browser, Node.js, operating system and agent
+    validations:
+      required: true

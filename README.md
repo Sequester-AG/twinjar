@@ -1,0 +1,129 @@
+# Twinjar
+
+Test a website as several signed-in users at once, from your own browser, with a local AI agent such as Claude Code or Codex.
+
+You sign in as you normally would: one user in a normal window, another in an incognito window. Twinjar records what the site really sends and keeps both sign-ins fresh. Your agent can then take any request and ask: **what happens if the other user sends this?**
+
+```
+> compare r12 between my accounts
+
+GET https://app.example.com/api/invoices/4711
+r40  Account A: 200, 1.2 kB (the account that recorded it)
+r41  Account B: 200, 1.2 kB, the same body as Account A
+r42  signed out: 401, 24 B, different content (0% matches Account A's)
+```
+
+That is an access bug, found without writing a login script or copying a cookie.
+
+<img src="docs/popup.png" width="340" alt="The Twinjar popup: an account name, a recording in progress, the shared site and what agents may send">
+
+## What makes it different
+
+- **Real sign-ins.** Single sign-on, passkeys and two-factor just work, because you sign in yourself.
+- **Several accounts side by side.** Each browser profile gives you two: its normal and its incognito windows.
+- **The agent never sees a cookie or token.** It sees `[hidden]`, and Twinjar puts the right ones on each request, CSRF tokens included.
+- **You decide what is shared.** Only sites you pick are recorded or reachable, and agents can only read until you say otherwise.
+- **Everything stays on your computer.** There is no server and no telemetry, and recorded traffic is never written to disk.
+
+Twinjar does not click around in your browser. If you want an agent to drive one, use [Playwright MCP](https://github.com/microsoft/playwright-mcp) or [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp); they work well next to it.
+
+> [!IMPORTANT]
+> Your agent reads the pages you record, so their contents go to whichever AI model it uses. Sign-ins are taken out, personal data is not. Use test accounts where you can, and only test sites you own or are allowed to test.
+
+## Install
+
+You need Node.js 22 or newer and Chrome, Edge, Brave or another Chromium browser, version 125 or newer. It is tested on macOS with Chrome so far; reports from Linux, Windows and other browsers are welcome.
+
+**1. Add it to your agent**
+
+```sh
+claude mcp add twinjar -- npx -y twinjar mcp
+```
+
+```sh
+codex mcp add twinjar -- npx -y twinjar mcp
+```
+
+Any other MCP client works too: the command is `npx -y twinjar mcp`.
+
+**2. Load the extension**
+
+1. Run `npx twinjar extension` to see its folder.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick that folder.
+
+**3. Connect them**
+
+Ask your agent to _connect Twinjar to my browser_. Click the Twinjar icon and enter the code it gives you.
+
+## Use
+
+1. Open your site and sign in.
+2. Click the Twinjar icon, then **Share example.com**. Chrome asks you once per site.
+3. Reload the page and use the site for a bit.
+4. For a second account, open an incognito window, sign in as somebody else and share the site there too. Chrome needs **Allow in Incognito** for this; the popup takes you there.
+5. Click an account's name to change it to something your agent understands, such as _Admin_ or _Customer_.
+6. Ask your agent something like:
+   - _Which requests return data that belongs to one user?_
+   - _Compare the invoice requests between my accounts._
+   - _Can Account B open Account A's project settings?_
+
+No site at hand? `npm run demo` in this repository starts a small notes app with a bug to find.
+
+### What the agent can do
+
+| Tool               | What it does                                                         |
+| ------------------ | -------------------------------------------------------------------- |
+| `status`           | Shows the connected accounts, their sites and what may be sent       |
+| `connect_browser`  | Gets a code to connect a browser                                     |
+| `list_requests`    | Finds recorded requests by account, site, method, status or text     |
+| `get_request`      | Reads one request and its response                                   |
+| `send_request`     | Sends a request as an account you name, changed if you like          |
+| `compare_accounts` | Sends one request as every account and signed out, and compares them |
+
+### What you control
+
+In the popup, **Agents may send** is one of:
+
+- **Nothing**: agents can only look at recorded traffic.
+- **Reads** (the default): GET, HEAD and OPTIONS.
+- **Anything**: also requests that change or delete data.
+
+An agent can't change this, and can't add sites.
+
+### Commands and settings
+
+`npx twinjar help` lists the commands. `npx twinjar stop` stops the background program and forgets everything it holds.
+
+| Variable                   | Default      | Meaning                                         |
+| -------------------------- | ------------ | ----------------------------------------------- |
+| `TWINJAR_PORT`             | `47321`      | Port on 127.0.0.1. Set the same in the popup    |
+| `TWINJAR_HOME`             | `~/.twinjar` | Where the pairing is kept                       |
+| `TWINJAR_SENDS_PER_MINUTE` | `60`         | Most requests agents can send in a minute       |
+| `TWINJAR_IDLE_HOURS`       | `12`         | Stops by itself after this long without any use |
+
+## Good to know
+
+- Some models won't send one user's request as another, even on your own site. When we tried it in December 2026, Claude ran the comparison, while Codex with its default model read the recordings but declined to.
+- Requests are sent by Node.js, not by Chrome. A site that checks for a real browser may refuse them.
+- Google and a few others tie a sign-in to the browser it was made in. Their cookies may not work outside it.
+- Chrome shows a "started debugging this browser" bar while a tab is recorded. Closing the bar stops the recording.
+- A password manager's box in the page makes Chrome hide response bodies for as long as it is there.
+- WebSocket messages are not recorded.
+
+[How it works](docs/how-it-works.md) explains the parts and the security model.
+
+## From source
+
+```sh
+npm install
+node bin/twinjar.js help
+```
+
+Use `node /path/to/twinjar/bin/twinjar.js mcp` as the command for your agent, and load the `extension` folder.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rest. Bug reports and pull requests are welcome.
+
+## License
+
+[Apache 2.0](LICENSE)

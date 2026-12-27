@@ -1,0 +1,88 @@
+import { HubClient } from "./client.js";
+import { EXTENSION_DIR, VERSION, loadConfig } from "./config.js";
+
+const HELP = `Twinjar ${VERSION}: test a website as several signed-in users, with a local AI agent.
+
+Usage: twinjar <command>
+
+  mcp         Run the MCP server (this is what your agent starts)
+  pair        Show a code to connect a browser
+  status      Show connected accounts
+  extension   Show the folder to load in chrome://extensions
+  start       Run the hub in this terminal
+  clear       Forget all recorded requests
+  stop        Stop the hub, which also forgets everything it holds
+
+Settings (environment): TWINJAR_PORT, TWINJAR_HOME, TWINJAR_SENDS_PER_MINUTE, TWINJAR_IDLE_HOURS`;
+
+export async function main([command = "help"], env = process.env) {
+  const config = loadConfig(env);
+  const client = new HubClient(config);
+  switch (command) {
+    case "mcp": {
+      const { runMcp } = await import("./mcp/server.js");
+      return runMcp(config);
+    }
+    case "start": {
+      if (await client.health()) {
+        console.log(`Already running on port ${config.port}.`);
+        return;
+      }
+      const { startHub } = await import("./hub/server.js");
+      const hub = await startHub(config, {
+        log: console.error,
+        onStop: () => process.exit(0),
+      });
+      console.log(`Twinjar is running on 127.0.0.1:${hub.port}.`);
+      for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, hub.stop);
+      return;
+    }
+    case "pair": {
+      await client.ensure();
+      const { code } = await client.call("POST", "code");
+      console.log(`Code: ${code}`);
+      console.log(
+        "Enter it in the Twinjar extension. It works once, for 10 minutes.",
+      );
+      return;
+    }
+    case "status": {
+      if (!(await client.health())) {
+        console.log("The hub is not running.");
+        return;
+      }
+      const { formatStatus } = await import("./mcp/format.js");
+      console.log(
+        formatStatus(await client.call("GET", "status"), EXTENSION_DIR),
+      );
+      return;
+    }
+    case "extension":
+      console.log(EXTENSION_DIR);
+      return;
+    case "clear":
+    case "stop":
+      if (!(await client.health())) {
+        console.log("The hub is not running.");
+        return;
+      }
+      await client.call("POST", command);
+      console.log(
+        command === "stop" ? "Stopped." : "Recorded requests forgotten.",
+      );
+      return;
+    case "version":
+    case "--version":
+    case "-v":
+      console.log(VERSION);
+      return;
+    case "help":
+    case "--help":
+    case "-h":
+      console.log(HELP);
+      return;
+    default:
+      console.error(`Unknown command "${command}".\n\n${HELP}`);
+      process.exitCode = 1;
+  }
+}
