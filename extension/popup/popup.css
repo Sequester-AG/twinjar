@@ -71,6 +71,18 @@ h1 {
   font-weight: 650;
 }
 
+header a {
+  color: var(--quiet);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+header a:hover,
+header a:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 #status {
   margin-left: auto;
   color: var(--quiet);

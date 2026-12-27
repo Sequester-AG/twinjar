@@ -2,6 +2,8 @@
 
 Test a website as several signed-in users at once, from your own browser, with a local AI agent such as Claude Code or Codex.
 
+Made by [BugBunny](https://bugbunny.ai), the AI security engineer that finds vulnerabilities before attackers do.
+
 You sign in as you normally would: one user in a normal window, another in an incognito window. Twinjar records what the site really sends and keeps both sign-ins fresh. Your agent can then take any request and ask: **what happens if the other user sends this?**
 
 ```
@@ -124,6 +126,12 @@ Use `node /path/to/twinjar/bin/twinjar.js mcp` as the command for your agent, an
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the rest. Bug reports and pull requests are welcome.
 
+## Made by BugBunny
+
+<a href="https://bugbunny.ai"><img src="docs/bugbunny.png" height="80" alt="BugBunny"></a>
+
+With Twinjar, you and your agent look for access bugs yourselves. [BugBunny](https://bugbunny.ai) finds the vulnerabilities for you, before the attackers do: an AI security engineer on shift 24/7.
+
 ## License
 
-[Apache 2.0](LICENSE)
+[Apache 2.0](LICENSE). Copyright 2026 Sequester AG (BugBunny) and the Twinjar contributors.

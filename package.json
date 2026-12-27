@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Test a website as several signed-in users at once, from your own browser, with a local AI agent.",
   "license": "Apache-2.0",
+  "author": "BugBunny (https://bugbunny.ai)",
+  "homepage": "https://bugbunny.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sequester-AG/twinjar.git"
+  },
+  "bugs": "https://github.com/Sequester-AG/twinjar/issues",
   "type": "module",
   "bin": {
     "twinjar": "bin/twinjar.js"

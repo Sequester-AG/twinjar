@@ -13,7 +13,9 @@ Usage: twinjar <command>
   clear       Forget all recorded requests
   stop        Stop the hub, which also forgets everything it holds
 
-Settings (environment): TWINJAR_PORT, TWINJAR_HOME, TWINJAR_SENDS_PER_MINUTE, TWINJAR_IDLE_HOURS`;
+Settings (environment): TWINJAR_PORT, TWINJAR_HOME, TWINJAR_SENDS_PER_MINUTE, TWINJAR_IDLE_HOURS
+
+Made by BugBunny, https://bugbunny.ai`;
 
 export async function main([command = "help"], env = process.env) {
   const config = loadConfig(env);
