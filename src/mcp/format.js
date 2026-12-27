@@ -32,12 +32,16 @@ const ACCESS = {
   full: "agents can send anything",
 };
 
-export function formatStatus(status, extensionDir) {
+export const GET_EXTENSION =
+  'run "npx twinjar extension", which puts the extension in twinjar-extension in the home folder. ' +
+  'Then open chrome://extensions, turn on Developer mode, click "Load unpacked" and pick that folder.';
+
+export function formatStatus(status) {
   if (!status.paired) {
     return [
       "No browser is connected yet.",
       "Call connect_browser to get a code, then ask the person to:",
-      `1. Load the Twinjar extension, if they haven't: chrome://extensions, Developer mode, "Load unpacked", ${extensionDir}`,
+      `1. Load the Twinjar extension, if they haven't: ${GET_EXTENSION}`,
       "2. Click its icon and enter the code.",
     ].join("\n");
   }

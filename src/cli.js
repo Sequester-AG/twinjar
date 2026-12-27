@@ -1,5 +1,5 @@
 import { HubClient } from "./client.js";
-import { EXTENSION_DIR, VERSION, loadConfig } from "./config.js";
+import { VERSION, loadConfig } from "./config.js";
 
 const HELP = `Twinjar ${VERSION}: test a website as several signed-in users, with a local AI agent.
 
@@ -8,7 +8,7 @@ Usage: twinjar <command>
   mcp         Run the MCP server (this is what your agent starts)
   pair        Show a code to connect a browser
   status      Show connected accounts
-  extension   Show the folder to load in chrome://extensions
+  extension   Put the extension in your home folder, or update it there
   start       Run the hub in this terminal
   clear       Forget all recorded requests
   stop        Stop the hub, which also forgets everything it holds
@@ -54,14 +54,18 @@ export async function main([command = "help"], env = process.env) {
         return;
       }
       const { formatStatus } = await import("./mcp/format.js");
-      console.log(
-        formatStatus(await client.call("GET", "status"), EXTENSION_DIR),
-      );
+      console.log(formatStatus(await client.call("GET", "status")));
       return;
     }
-    case "extension":
-      console.log(EXTENSION_DIR);
+    case "extension": {
+      const { describePlaced, placeExtension, showFolder } =
+        await import("./extension-folder.js");
+      const placed = placeExtension();
+      console.log(describePlaced(placed, process.platform));
+      // Only for a person at a terminal, not when a script or an agent runs it.
+      if (process.stdout.isTTY) showFolder(placed.folder, process.platform);
       return;
+    }
     case "clear":
     case "stop":
       if (!(await client.health())) {

@@ -2,12 +2,13 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { HubClient } from "../client.js";
-import { EXTENSION_DIR, VERSION } from "../config.js";
+import { VERSION } from "../config.js";
 import {
   formatComparison,
   formatList,
   formatRecord,
   formatStatus,
+  GET_EXTENSION,
 } from "./format.js";
 
 const INSTRUCTIONS = `Twinjar gives you the traffic and sign-ins of websites the person is logged in to in their own browser, as one or more accounts, so you can test who may see and do what.
@@ -54,7 +55,7 @@ export function createServer(client) {
         "Which browser accounts are connected, for which sites, how fresh their sign-ins are, and what you may send. Start here.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async () => formatStatus(await client.call("GET", "status"), EXTENSION_DIR),
+    async () => formatStatus(await client.call("GET", "status")),
   );
 
   tool(
@@ -70,7 +71,7 @@ export function createServer(client) {
       return [
         `Code: ${code} (works once, for 10 minutes)`,
         "Ask the person to click the Twinjar icon in their browser and enter it.",
-        `If the extension isn't there yet: open chrome://extensions, turn on Developer mode, click "Load unpacked" and pick ${EXTENSION_DIR}`,
+        `If the icon isn't there yet: ${GET_EXTENSION}`,
       ].join("\n");
     },
   );

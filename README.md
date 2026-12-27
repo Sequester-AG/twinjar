@@ -50,9 +50,11 @@ Any other MCP client works too: the command is `npx -y twinjar mcp`.
 
 **2. Load the extension**
 
-1. Run `npx twinjar extension` to see its folder.
+1. Run `npx twinjar extension`. It puts the extension in a folder called `twinjar-extension` in your home folder, and shows it to you.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick that folder.
+3. Click **Load unpacked** and pick that folder. On a Mac, Shift+Command+H takes you to your home folder.
+
+Keep the folder, because Chrome loads the extension from it. To update later, run the command again and click the reload arrow on `chrome://extensions`.
 
 **3. Connect them**
 
