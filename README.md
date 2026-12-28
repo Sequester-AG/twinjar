@@ -1,5 +1,7 @@
 # Twinjar
 
+[![twinjar on npm](https://img.shields.io/npm/v/twinjar)](https://www.npmjs.com/package/twinjar)
+
 Test a website as several signed-in users at once, from your own browser, with any AI agent that speaks MCP: Claude Code, Codex, Cursor, VS Code, Gemini CLI and others.
 
 Made by [BugBunny](https://bugbunny.ai), the AI security engineer that finds vulnerabilities before attackers do.
