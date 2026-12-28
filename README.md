@@ -1,6 +1,6 @@
 # Twinjar
 
-Test a website as several signed-in users at once, from your own browser, with a local AI agent such as Claude Code or Codex.
+Test a website as several signed-in users at once, from your own browser, with any AI agent that speaks MCP: Claude Code, Codex, Cursor, VS Code, Gemini CLI and others.
 
 Made by [BugBunny](https://bugbunny.ai), the AI security engineer that finds vulnerabilities before attackers do.
 
@@ -39,15 +39,56 @@ You need Node.js 22 or newer and Chrome, Edge, Brave or another Chromium browser
 
 **1. Add it to your agent**
 
+Claude Code:
+
 ```sh
 claude mcp add twinjar -- npx -y twinjar mcp
 ```
+
+Codex:
 
 ```sh
 codex mcp add twinjar -- npx -y twinjar mcp
 ```
 
-Any other MCP client works too: the command is `npx -y twinjar mcp`.
+Gemini CLI:
+
+```sh
+gemini mcp add -s user twinjar npx -- -y twinjar mcp
+```
+
+VS Code:
+
+```sh
+code --add-mcp '{"name":"twinjar","command":"npx","args":["-y","twinjar","mcp"]}'
+```
+
+Cursor (`~/.cursor/mcp.json`), Antigravity (`~/.gemini/config/mcp_config.json`) and most others:
+
+```json
+{
+  "mcpServers": {
+    "twinjar": { "command": "npx", "args": ["-y", "twinjar", "mcp"] }
+  }
+}
+```
+
+opencode (`~/.config/opencode/opencode.json`):
+
+```json
+{
+  "mcp": {
+    "twinjar": {
+      "type": "local",
+      "command": ["npx", "-y", "twinjar", "mcp"]
+    }
+  }
+}
+```
+
+If your agent isn't here, look for how it adds a local (stdio) MCP server. The command is `npx -y twinjar mcp`. The agent has to run on your computer: one that only takes a web address for an MCP server can't use Twinjar. If it says it can't find `npx`, give it the full path, which `which npx` shows.
+
+You can use several agents at once. They share the same browser, accounts and recordings.
 
 **2. Load the extension**
 

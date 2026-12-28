@@ -33,8 +33,11 @@
     "access-control",
     "idor",
     "security-testing",
+    "ai-agent",
     "claude-code",
-    "codex"
+    "codex",
+    "cursor",
+    "gemini-cli"
   ],
   "scripts": {
     "start": "node bin/twinjar.js start",

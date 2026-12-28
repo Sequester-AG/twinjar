@@ -137,6 +137,13 @@ test("nothing of the original account is left in the request", () => {
   assert.equal(String(sent.body), "csrf=ben-csrf-value&id=7");
 });
 
+test("an empty body in place of the recorded one is pointed out", () => {
+  const send = (input) => prepare({ record: base, input, account: ben });
+  assert.match(send({ body: "" }).notes.join(), /empty body instead/);
+  assert.doesNotMatch(send({}).notes.join(), /empty body/);
+  assert.doesNotMatch(send({ body: "a=1" }).notes.join(), /empty body/);
+});
+
 test("signed out sends no credential headers", () => {
   const sent = prepare({ record: base, input: {}, account: null });
   assert.deepEqual(sent.headers, [["Accept", "*/*"]]);

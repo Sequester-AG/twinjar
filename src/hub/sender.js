@@ -239,6 +239,11 @@ export function prepare({ record, input, account }) {
   let body = null;
   if (typeof input.body === "string") {
     body = Buffer.from(input.body, "utf8");
+    if (!body.length && record?.requestBody) {
+      notes.push(
+        "Sent with an empty body instead of the recorded one. Leave body out to keep that.",
+      );
+    }
   } else if (record?.requestBody && method !== "GET" && method !== "HEAD") {
     if (record.requestBody.cut) {
       throw new HubError(

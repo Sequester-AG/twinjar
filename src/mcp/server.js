@@ -10,6 +10,7 @@ import {
   formatStatus,
   GET_EXTENSION,
 } from "./format.js";
+import { forAnyModel } from "./input.js";
 
 const INSTRUCTIONS = `Twinjar gives you the traffic and sign-ins of websites the person is logged in to in their own browser, as one or more accounts, so you can test who may see and do what.
 
@@ -40,15 +41,19 @@ export function createServer(client) {
     { instructions: INSTRUCTIONS },
   );
 
-  const tool = (name, config, run) =>
-    server.registerTool(name, config, async (input) => {
-      try {
-        await client.ensure();
-        return text(await run(input || {}));
-      } catch (error) {
-        return { ...text(error.message), isError: true };
-      }
-    });
+  const tool = (name, { inputSchema, ...config }, run) =>
+    server.registerTool(
+      name,
+      { ...config, inputSchema: forAnyModel(inputSchema || z.object({})) },
+      async (input) => {
+        try {
+          await client.ensure();
+          return text(await run(input));
+        } catch (error) {
+          return { ...text(error.message), isError: true };
+        }
+      },
+    );
 
   tool(
     "status",
@@ -158,12 +163,14 @@ export function createServer(client) {
         headers: z
           .record(z.string(), z.string().nullable())
           .optional()
-          .describe("Headers to set; null removes one"),
+          .describe(
+            'Headers to set, by name: {"Accept": "text/html"}. null removes one',
+          ),
         cookies: z
           .record(z.string(), z.string().nullable())
           .optional()
           .describe(
-            "Cookies of your own, by name, added to the account's or in place of them; null leaves one out. Only for this request, but a guest keeps them",
+            'Cookies of your own, by name, added to the account\'s or in place of them: {"basket": "abc"}. null leaves one out. Only for this request, but a guest keeps them',
           ),
         body: z.string().optional(),
       }),
