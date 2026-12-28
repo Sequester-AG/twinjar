@@ -9,6 +9,15 @@ const MAX_BODY_CHARS = 1_400_000;
 const text = (value, max) =>
   typeof value === "string" ? value.slice(0, max) : "";
 
+/** "401, 403" as ["401", "403"], or null when nothing is asked for. */
+const choices = (value) => {
+  const list = String(value ?? "")
+    .toLowerCase()
+    .split(/[\s,|]+/)
+    .filter(Boolean);
+  return list.length ? list : null;
+};
+
 function headerList(value) {
   if (!Array.isArray(value)) return [];
   return value
@@ -103,19 +112,21 @@ export class Traffic {
     }
   }
 
-  /** Newest first. `matches` is a last, slower check on what is left. */
-  find({ account, site, method, status, type, source, before }, matches) {
+  /** Newest first. */
+  find({ account, site, before, ...filter }) {
     const out = [];
+    const methods = choices(filter.method);
+    const types = choices(filter.type);
+    const statuses = choices(filter.status)?.map((s) => s.replace(/x+$/, ""));
     const beforeNumber = before ? Number(String(before).slice(1)) : Infinity;
     for (const record of [...this.records.values()].reverse()) {
       if (Number(record.id.slice(1)) >= beforeNumber) continue;
       if (account !== undefined && record.account !== account) continue;
       if (site && !siteCovers(site, hostnameOf(record.url))) continue;
-      if (method && record.method !== method.toUpperCase()) continue;
-      if (status && !String(record.status).startsWith(String(status))) continue;
-      if (type && record.type !== type) continue;
-      if (source && record.source !== source) continue;
-      if (matches && !matches(record)) continue;
+      if (methods && !methods.includes(record.method.toLowerCase())) continue;
+      if (types && !types.includes(record.type.toLowerCase())) continue;
+      const answer = String(record.status);
+      if (statuses && !statuses.some((s) => answer.startsWith(s))) continue;
       out.push(record);
     }
     return out;

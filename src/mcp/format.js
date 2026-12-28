@@ -87,15 +87,34 @@ export function formatStatus(status) {
   return lines.join("\n");
 }
 
-export function formatList({ total, requests }) {
-  if (!requests.length) return "No requests match.";
+const DEFAULT_LIMIT = 8000;
+
+const excerptLine = ({ place, text, offset }) =>
+  // Further than get_request shows by itself: say how to get there.
+  `      in ${place}${offset > DEFAULT_LIMIT ? ` (body_offset: ${offset})` : ""}: ${text}`;
+
+export function formatList({ total, requests, stopped }, asked = {}) {
+  const searched = asked.contains || asked.pattern;
+  const unfinished = stopped
+    ? `Only searched back to ${stopped}, to answer in time. Use before: "${stopped}" to go on, or filter more.`
+    : "";
+  if (!requests.length) {
+    const elsewhere =
+      searched && !asked.in?.length
+        ? ' Headers were not searched: use in: ["headers"] for that.'
+        : "";
+    return unfinished || `No requests match.${elsewhere}`;
+  }
   const lines = requests.map((item) => {
     const from =
       item.source === "agent"
         ? `sent as ${item.account}${item.basedOn ? ` from ${item.basedOn}` : ""}`
         : item.account;
     const answer = item.status || item.error || "no answer";
-    return `${item.id}  [${from}]  ${item.method} ${item.url}  → ${answer}, ${item.type || item.mimeType || "?"}, ${size(item.size)}`;
+    return [
+      `${item.id}  [${from}]  ${item.method} ${item.url}  → ${answer}, ${item.type || item.mimeType || "?"}, ${size(item.size)}`,
+      ...(item.excerpts || []).map(excerptLine),
+    ].join("\n");
   });
   const last = requests.at(-1).id;
   if (total > requests.length) {
@@ -103,7 +122,8 @@ export function formatList({ total, requests }) {
       `${total - requests.length} older ones not shown. Use before: "${last}" for more, or filter.`,
     );
   }
-  return quote(lines.join("\n"), "Requests");
+  const list = quote(lines.join("\n"), "Requests");
+  return unfinished ? `${list}\n${unfinished}` : list;
 }
 
 function formatBody(body, { offset = 0, limit }) {
@@ -124,7 +144,10 @@ function formatBody(body, { offset = 0, limit }) {
 const headerLines = (headers) =>
   headers.map(([name, value]) => `${name}: ${value}`).join("\n");
 
-export function formatRecord(record, { offset = 0, limit = 8000 } = {}) {
+export function formatRecord(
+  record,
+  { offset = 0, limit = DEFAULT_LIMIT } = {},
+) {
   const who =
     record.source === "agent"
       ? `Sent as ${record.account}`

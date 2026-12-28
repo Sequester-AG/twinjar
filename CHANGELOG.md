@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-12-28)
+
+Better search in recorded traffic:
+
+- Each result shows the text around what was found, and where it is in a long response.
+- Agents can search with a pattern (a regular expression), in the headers, or in one place only.
+- Text is found however the site writes it: `%40`, `\u0040` and `&#64;` all count as `@`.
+- Status, method and type take several values: `401, 403`, `4xx`, `fetch, xhr`.
+
 ## 0.2.0 (2026-12-28)
 
 - Agents can test as a visitor who isn't signed in: `guest`, `guest 2` and so on, each with its own cookies that last between requests. No window needed.

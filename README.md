@@ -113,6 +113,7 @@ Ask your agent to _connect Twinjar to my browser_. Click the Twinjar icon and en
 5. Click an account's name to change it to something your agent understands, such as _Admin_ or _Customer_.
 6. Ask your agent something like:
    - _Which requests return data that belongs to one user?_
+   - _Where does the site send or return my customer number?_
    - _Compare the invoice requests between my accounts._
    - _Can Account B open Account A's project settings?_
    - _As a guest, can you open the order page of Account A?_
@@ -125,10 +126,20 @@ No site at hand? `npm run demo` in this repository starts a small notes app with
 | ------------------ | -------------------------------------------------------------------- |
 | `status`           | Shows the connected accounts, their sites and what may be sent       |
 | `connect_browser`  | Gets a code to connect a browser                                     |
-| `list_requests`    | Finds recorded requests by account, site, method, status or text     |
+| `list_requests`    | Finds recorded requests, by what they are or what is in them         |
 | `get_request`      | Reads one request and its response                                   |
 | `send_request`     | Sends a request as an account or a guest, changed if you like        |
 | `compare_accounts` | Sends one request as every account and signed out, and compares them |
+
+### Searching the traffic
+
+Your agent can search while you use the site; a request is there about a second after it finishes. It can look for:
+
+- **Text**, in the address and both bodies. `ana@example.com` is also found where the site writes `ana%40example.com` or `ana\u0040example.com`.
+- **A pattern** (a JavaScript regular expression), such as `inv_[0-9]+` for every invoice number.
+- **One place only**: the address, the request body, the response body or the headers.
+
+Each result shows the text around what was found, so the agent often doesn't need to open the requests one by one. It can narrow the list by account, site, method, status (`401, 403` or `4xx`) and type (`fetch, xhr`). Searching for a cookie or token finds nothing, because the agent only searches what it is allowed to see.
 
 ### What you control
 

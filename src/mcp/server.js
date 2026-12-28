@@ -3,6 +3,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { HubClient } from "../client.js";
 import { VERSION } from "../config.js";
+import { PLACES } from "../hub/search.js";
 import {
   formatComparison,
   formatList,
@@ -16,7 +17,7 @@ const INSTRUCTIONS = `Twinjar gives you the traffic and sign-ins of websites the
 
 Typical use:
 1. status: which accounts and sites are connected.
-2. The person uses the site while recording. list_requests and get_request show what the site really sends.
+2. The person uses the site while recording. list_requests and get_request show what the site really sends. To follow an id, a name or an email through the site, search for it with list_requests.
 3. compare_accounts sends one recorded request as every account and signed out, side by side. send_request sends a single one, changed if you like.
 
 Recordings only show what each account asked for by itself. They can't tell you whether one user can reach another's data: find requests that return one account's data and run compare_accounts on them.
@@ -87,9 +88,9 @@ export function createServer(client) {
   tool(
     "list_requests",
     {
-      title: "List recorded requests",
+      title: "Find recorded requests",
       description:
-        "Recorded and sent requests, newest first. Filter to keep the list short.",
+        "Recorded and sent requests, newest first, also while the person is still using the site. Filter to keep the list short. With contains or pattern, each result shows the text around what was found.",
       inputSchema: z.object({
         account: z
           .string()
@@ -101,26 +102,46 @@ export function createServer(client) {
           .string()
           .optional()
           .describe("Hostname; its subdomains are included"),
-        method: z.string().optional(),
+        method: z
+          .string()
+          .optional()
+          .describe('One or more: "POST", "PUT, PATCH, DELETE"'),
         status: z
           .string()
-          .regex(/^[1-5]\d{0,2}$/)
+          .regex(/^\s*[1-5](\d{0,2}|xx)(\s*,\s*[1-5](\d{0,2}|xx))*\s*$/i)
           .optional()
-          .describe('Status or how it starts: "403", "4"'),
+          .describe('One or more, or how they start: "403", "401, 403", "4xx"'),
         type: z
           .string()
           .optional()
-          .describe("document, fetch, xhr, script, stylesheet, image, agent…"),
+          .describe(
+            'One or more of document, fetch, xhr, script, stylesheet, image, agent…: "fetch, xhr" leaves out pages and files',
+          ),
         contains: z
           .string()
           .optional()
-          .describe("Text in the address or a body"),
+          .describe(
+            "Text to find, in any case. Also found where it is written differently, like %40 or \\u0040 for @",
+          ),
+        pattern: z
+          .string()
+          .optional()
+          .describe(
+            'JavaScript regular expression to find, in any case: "inv_[0-9]+". With contains, both must be found',
+          ),
+        in: z
+          .array(z.enum(PLACES))
+          .optional()
+          .describe(
+            `Where to look, any of: ${PLACES.join(", ")}. Default: all but headers`,
+          ),
         before: requestId.optional().describe("Only requests older than this"),
         limit: z.number().int().min(1).max(200).optional(),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input) => formatList(await client.call("POST", "list", input)),
+    async (input) =>
+      formatList(await client.call("POST", "list", input), input),
   );
 
   tool(

@@ -51,6 +51,8 @@ export function looksSecret({ name = "", value = "", httpOnly = false }) {
 export class Vault {
   constructor() {
     this.secrets = new Map();
+    // Counts up with every new secret, so others know when to look again.
+    this.version = 0;
   }
 
   #add(value, label) {
@@ -61,12 +63,19 @@ export class Vault {
       safeDecode(value),
       JSON.stringify(value).slice(1, -1),
     ])) {
+      const added = this.secrets.get(form)?.added || ++this.version;
       this.secrets.delete(form);
-      this.secrets.set(form, label);
+      this.secrets.set(form, { label, added });
     }
     while (this.secrets.size > MAX_SECRETS) {
       this.secrets.delete(this.secrets.keys().next().value);
     }
+  }
+
+  addedSince(version) {
+    return [...this.secrets.keys()].filter(
+      (secret) => this.secrets.get(secret).added > version,
+    );
   }
 
   addCookie(cookie) {
@@ -109,7 +118,7 @@ export class Vault {
       .filter((secret) => out.includes(secret))
       .sort((a, b) => b.length - a.length);
     for (const secret of found) {
-      out = out.split(secret).join(this.secrets.get(secret));
+      out = out.split(secret).join(this.secrets.get(secret).label);
     }
     return out
       .replace(JWT, "[hidden token]")

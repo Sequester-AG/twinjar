@@ -1,6 +1,6 @@
 {
   "name": "twinjar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Test a website as several signed-in users at once, from your own browser, with a local AI agent.",
   "license": "Apache-2.0",
   "author": "BugBunny (https://bugbunny.ai)",

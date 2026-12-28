@@ -186,3 +186,28 @@ test("a value that can't be right is still refused", async (t) => {
     assert.ok(isError, `${name} ${JSON.stringify(input)}: ${text}`);
   }
 });
+
+test("a search works in the words a model would use", async (t) => {
+  const { hub, record } = await twoAccounts(t);
+  await record("/api/notes/101");
+  const { call } = await plainAgent(t, hub);
+  for (const [input, expected] of [
+    [{ contains: "blue pot", in: "response body" }, /in response body: .*pot/],
+    [{ pattern: "blue\\s+pot", in: '["response body"]' }, /notes\/101/],
+    [{ contains: "blue pot", in: ["request body"] }, /No requests match\.$/],
+    [{ contains: "blue pot", in: [], status: "2xx, 304" }, /notes\/101/],
+    [{ contains: "authorization" }, /use in: \["headers"\]/],
+    [{ contains: "authorization", in: "headers" }, /Authorization: \[hidden/i],
+  ]) {
+    const { text, isError } = await call("list_requests", input);
+    assert.ok(!isError, text);
+    assert.match(text, expected);
+  }
+  for (const input of [
+    { contains: "x", in: "cookies" },
+    { pattern: "(" },
+    { status: "bad" },
+  ]) {
+    assert.ok((await call("list_requests", input)).isError);
+  }
+});

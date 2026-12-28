@@ -5,6 +5,7 @@ import { Accounts, JARS } from "./accounts.js";
 import { compare } from "./compare.js";
 import { HubError } from "./errors.js";
 import { Registry } from "./registry.js";
+import { Search } from "./search.js";
 import { Sender } from "./sender.js";
 import { Traffic } from "./traffic.js";
 import { Vault } from "./vault.js";
@@ -54,6 +55,7 @@ export async function startHub(config, { log = () => {}, onStop } = {}) {
   const boot = randomUUID();
   const registry = new Registry(config.home);
   const vault = new Vault();
+  const search = new Search(vault);
   const traffic = new Traffic(config.limits);
   const accounts = new Accounts({ registry, vault });
   const sender = new Sender({
@@ -131,15 +133,23 @@ export async function startHub(config, { log = () => {}, onStop } = {}) {
             ? null
             : accounts.named(input.account).key;
       }
-      const wanted = String(input.contains || "").toLowerCase();
-      const found = traffic.find(
-        filter,
-        wanted && ((record) => containsText(record, wanted, vault)),
-      );
+      let found = traffic.find(filter).map((record) => ({ record }));
+      let stopped;
+      if (input.contains || input.pattern) {
+        const result = await search.run(
+          found.map(({ record }) => record),
+          input,
+        );
+        ({ matches: found, stopped } = result);
+      }
       const limit = Math.min(Math.max(1, input.limit || 50), MAX_LIST);
       return {
         total: found.length,
-        requests: found.slice(0, limit).map((item) => summarize(item, view)),
+        stopped,
+        requests: found.slice(0, limit).map(({ record, excerpts }) => ({
+          ...summarize(record, view),
+          excerpts,
+        })),
       };
     },
     "POST /agent/get": async (request) => {
@@ -283,22 +293,4 @@ function previewOf(body, vault) {
   const text = vault.hide(body.text);
   if (text.length <= PREVIEW_CHARS) return text;
   return `${text.slice(0, PREVIEW_CHARS)}… (cut, get_request shows the rest)`;
-}
-
-/**
- * Text search over what the agent is allowed to see. Searching the raw text
- * would let it guess a hidden value one character at a time.
- */
-function containsText(record, wanted, vault) {
-  const parts = [
-    record.url,
-    record.requestBody?.base64 ? "" : record.requestBody?.text,
-    record.responseBody?.base64 ? "" : record.responseBody?.text,
-  ];
-  return parts.some(
-    (part) =>
-      part &&
-      part.toLowerCase().includes(wanted) &&
-      vault.hide(part).toLowerCase().includes(wanted),
-  );
 }
